@@ -18,14 +18,11 @@ export async function POST(request: NextRequest) {
       return new Response("messages array is required", { status: 400 });
     }
 
-    // Inject system prompt (Server-side defined, never exposed to client logs unless explicitly sent back)
-    const messages: IncomingChatMessage[] = [
-      { role: "system", content: systemPrompt },
-      ...rawMessages
-    ];
+    const messages: IncomingChatMessage[] = rawMessages;
 
     const result = await streamText({
       model: getAIModel(requestedModel),
+      system: systemPrompt,
       messages,
       temperature: 0.7,
     });
@@ -37,8 +34,18 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("API Error:", error);
-    const message = error instanceof Error ? error.message : "Internal Server Error";
-    return new Response(message, { status: 500 });
+    
+    let errorMessage = "Internal Server Error";
+    if (error instanceof Error) {
+      if (error.message.includes("ECONNREFUSED")) {
+        errorMessage = "Ollama is not running. Please start the Ollama application on your computer.";
+      } else {
+        errorMessage = error.message;
+      }
+    }
+    
+    return new Response(errorMessage, { status: 500 });
   }
 }
+
 
